@@ -3,7 +3,7 @@
 A clean, vectorised and fully explained implementation of the **MUSIC** (*MUltiple SIgnal Classification*)
 algorithm for estimating the arrival angles of radio signals on a uniform linear antenna array —
 plus the pieces a real direction-finding system needs: automatic source counting, grid-free
-Root-MUSIC, spatial smoothing for multipath, and a Cramér-Rao benchmark.
+Root-MUSIC, ESPRIT, spatial smoothing for multipath, and a Cramér-Rao benchmark.
 
 ![MUSIC vs conventional beamformer](figures/04_resolution.png)
 
@@ -15,6 +15,7 @@ Root-MUSIC, spatial smoothing for multipath, and a Cramér-Rao benchmark.
 - **Source counting with MDL / AIC** instead of a hand-tuned eigenvalue threshold
 - **Spectral MUSIC** with a vectorised scan (one matrix product for the whole grid)
 - **Root-MUSIC** — polynomial rooting, no search grid
+- **ESPRIT** (LS / TLS) — signal-subspace estimator using the array's shift invariance, no grid and no rooting
 - **Forward–backward spatial smoothing** for coherent (multipath) sources
 - **Stochastic Cramér-Rao bound** and Monte-Carlo RMSE evaluation
 - Conventional (Bartlett) beamformer for comparison
@@ -44,6 +45,7 @@ scan = np.arange(-90, 90, 0.01)
 P = md.music_spectrum(R, K, scan)           # 3-4. noise subspace + pseudo-spectrum
 print(md.find_doas(P, scan, K))             # 5. peaks   -> [-20.0x  35.0x]
 print(md.root_music(R, K))                  #    or grid-free Root-MUSIC
+print(md.esprit(R, K))                      #    or ESPRIT (signal subspace)
 ```
 
 ## How MUSIC works — in one paragraph
@@ -66,22 +68,33 @@ than the array's beamwidth would allow.
 
 Two sources 8° apart, 8 antennas, 200 snapshots, 300 Monte-Carlo trials:
 
-| SNR | MUSIC RMSE | Root-MUSIC RMSE | Cramér-Rao bound |
-|---:|---:|---:|---:|
-| 0 dB | 0.39° | 0.35° | 0.34° |
-| 10 dB | 0.10° | 0.10° | 0.10° |
-| 20 dB | 0.032° | 0.032° | 0.031° |
+| SNR | MUSIC RMSE | Root-MUSIC RMSE | ESPRIT RMSE | Cramér-Rao bound |
+|---:|---:|---:|---:|---:|
+| −7.5 dB | 20.6° | 3.45° | 1.86° | 1.06° |
+| 0 dB | 0.39° | 0.35° | 0.42° | 0.34° |
+| 10 dB | 0.10° | 0.10° | 0.12° | 0.10° |
+| 20 dB | 0.032° | 0.032° | 0.036° | 0.031° |
 
 Above the threshold SNR, MUSIC is statistically efficient — no unbiased estimator can do better.
 Root-MUSIC has a lower threshold SNR (−5 dB vs −2.5 dB here), and the conventional beamformer
 never separates the two sources.
+
+### ESPRIT vs MUSIC
+
+![ESPRIT vs MUSIC](figures/08_esprit_vs_music.png)
+
+ESPRIT uses the signal subspace and the shift between two overlapping (M−1)-element sub-arrays, so it
+needs only a K×K eigenproblem. On the same Monte-Carlo data it stays about 15–20 % above the
+Cramér-Rao bound at high SNR, because it gives up one element of aperture. It is the most robust of the
+three at low SNR, though, and the fastest: roughly 2× faster than Root-MUSIC and about 50× faster than
+a 0.01°-grid spectral MUSIC. Exact timings depend on the machine.
 
 ## Repository layout
 
 ```
 musicalgo/
 ├── music_doa/
-│   ├── core.py          # algorithm: steering, simulation, MDL, MUSIC, Root-MUSIC, smoothing, CRB
+│   ├── core.py          # algorithm: steering, simulation, MDL, MUSIC, Root-MUSIC, ESPRIT, smoothing, CRB
 │   └── plotting.py      # consistent figure style
 ├── notebooks/
 │   └── MUSIC_DOA_tutorial.ipynb   # step-by-step explanation with all figures
@@ -105,7 +118,8 @@ Run the tests with `pytest -q`.
 2. M. Wax, T. Kailath, "Detection of signals by information theoretic criteria," *IEEE Trans. ASSP*, 33(2), 1985.
 3. A. Barabell, "Improving the resolution performance of eigenstructure-based direction-finding algorithms," *ICASSP*, 1983.
 4. T.-J. Shan, M. Wax, T. Kailath, "On spatial smoothing for direction-of-arrival estimation of coherent signals," *IEEE Trans. ASSP*, 33(4), 1985.
-5. P. Stoica, A. Nehorai, "Performance study of conditional and unconditional direction-of-arrival estimation," *IEEE Trans. ASSP*, 38(10), 1990.
+5. R. Roy, T. Kailath, "ESPRIT — Estimation of signal parameters via rotational invariance techniques," *IEEE Trans. ASSP*, 37(7), 1989.
+6. P. Stoica, A. Nehorai, "Performance study of conditional and unconditional direction-of-arrival estimation," *IEEE Trans. ASSP*, 38(10), 1990.
 
 ## License
 

@@ -29,6 +29,7 @@ __all__ = [
     "bartlett_spectrum",
     "find_doas",
     "root_music",
+    "esprit",
     "spatial_smoothing",
     "crb_stochastic",
     "match_rmse",
@@ -234,6 +235,35 @@ def root_music(R: np.ndarray, K: int, d: float = 0.5) -> np.ndarray:
     roots = roots[np.abs(roots) < 1.0]                      # one of each mirror pair
     roots = roots[np.argsort(np.abs(np.abs(roots) - 1.0))][:K]
     sin_theta = -np.angle(roots) / (2 * np.pi * d)
+    return np.sort(np.rad2deg(np.arcsin(np.clip(sin_theta, -1, 1))))
+
+
+def esprit(R: np.ndarray, K: int, d: float = 0.5, method: str = "tls") -> np.ndarray:
+    """ESPRIT: grid-free DOA estimates from the array's shift invariance (Roy & Kailath, 1989).
+
+    A ULA contains two identical, overlapping sub-arrays: elements 0..M-2 and
+    1..M-1. Their steering matrices differ only by a per-source phase shift,
+    A2 = A1 Phi with Phi = diag(z_k), z_k = exp(-j 2 pi d sin(theta_k)).
+    The signal subspace E_s (K largest eigenvectors) spans the same space as A,
+    so E_s2 = E_s1 Psi, and the eigenvalues of Psi are exactly the z_k.
+    MUSIC works with the noise subspace. ESPRIT uses the signal subspace and
+    needs neither a scan grid nor polynomial rooting: one K x K eigenproblem.
+
+    method : "tls" (total least squares, recommended) or "ls" (least squares)
+    """
+    _, V = _eigh_descending(R)
+    Es = V[:, :K]                                   # signal subspace (M, K)
+    E1, E2 = Es[:-1], Es[1:]                        # the two shifted sub-arrays
+    if method.lower() == "ls":
+        Psi = np.linalg.lstsq(E1, E2, rcond=None)[0]
+    elif method.lower() == "tls":
+        E12 = np.hstack([E1, E2])
+        _, W = _eigh_descending(E12.conj().T @ E12)  # (2K, 2K)
+        Psi = -W[:K, K:] @ np.linalg.inv(W[K:, K:])
+    else:
+        raise ValueError("method must be 'tls' or 'ls'")
+    z = np.linalg.eigvals(Psi)
+    sin_theta = -np.angle(z) / (2 * np.pi * d)
     return np.sort(np.rad2deg(np.arcsin(np.clip(sin_theta, -1, 1))))
 
 

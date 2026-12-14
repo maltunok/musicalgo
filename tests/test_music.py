@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from music_doa import (
-    bartlett_spectrum, crb_stochastic, estimate_num_sources, find_doas,
+    bartlett_spectrum, crb_stochastic, esprit, estimate_num_sources, find_doas,
     music_spectrum, root_music, sample_covariance, simulate_snapshots,
     spatial_smoothing, steering_vector,
 )
@@ -48,6 +48,32 @@ def test_root_music_matches_truth():
     X, *_ = simulate_snapshots(10, truth, 1000, snr_db=15, rng=3)
     est = root_music(sample_covariance(X), 3)
     assert np.allclose(est, truth, atol=0.3)
+
+
+@pytest.mark.parametrize("method", ["tls", "ls"])
+def test_esprit_matches_truth(method):
+    truth = [-35, 0, 22]
+    X, *_ = simulate_snapshots(10, truth, 1000, snr_db=15, rng=3)
+    est = esprit(sample_covariance(X), 3, method=method)
+    assert est.size == 3 and np.allclose(est, truth, atol=0.3)
+
+
+def test_esprit_respects_element_spacing():
+    truth = [-12, 8]
+    X, *_ = simulate_snapshots(8, truth, 1000, snr_db=20, d=0.25, rng=5)
+    assert np.allclose(esprit(sample_covariance(X), 2, d=0.25), truth, atol=0.3)
+
+
+def test_esprit_with_spatial_smoothing_handles_coherent_sources():
+    truth = [-10, 20]
+    X, *_ = simulate_snapshots(10, truth, 1000, snr_db=20, coherent=True, rng=4)
+    Rs = spatial_smoothing(sample_covariance(X), L=7)
+    assert np.allclose(esprit(Rs, 2), truth, atol=0.5)
+
+
+def test_esprit_rejects_unknown_method():
+    with pytest.raises(ValueError):
+        esprit(np.eye(4), 1, method="foo")
 
 
 def test_spatial_smoothing_fixes_coherent_sources():

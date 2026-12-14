@@ -12,6 +12,7 @@ COLORS = {
     "crb": "#191919",        # ink (reference curve)
     "truth": "#666666",      # secondary ink
     "smooth": "#6a4ce2",     # violet
+    "esprit": "#d6336c",     # magenta
 }
 INK, INK2, GRID, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
 
